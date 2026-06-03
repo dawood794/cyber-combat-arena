@@ -1,0 +1,207 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <title>⚡ Cyber-Gear Battle HUD ⚡</title>
+    <style>
+        body {
+            font-family: 'Consolas', monospace;
+            background: #020617;
+            color: #38bdf8;
+            padding: 20px;
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+        }
+        .grid {
+            display: grid;
+            grid-template-columns: 1fr 1fr;
+            gap: 20px;
+            width: 850px;
+            margin-bottom: 20px;
+        }
+        .box {
+            background: #0b1329;
+            border: 2px solid #1e293b;
+            padding: 20px;
+            border-radius: 8px;
+            box-shadow: 0 0 15px rgba(56, 189, 248, 0.05);
+        }
+        .full-width-box {
+            width: 806px;
+            background: #0b1329;
+            border: 2px solid #991b1b;
+            padding: 20px;
+            border-radius: 8px;
+            box-shadow: 0 0 15px rgba(153, 27, 27, 0.2);
+        }
+        h2 { color: #f472b6; font-size: 16px; margin-top: 0; text-transform: uppercase; border-bottom: 1px dashed #1e293b; padding-bottom: 8px;}
+        .combat-tracker { font-size: 16px; color: #4ade80; margin-bottom: 15px; font-weight: bold; }
+        .slot { background: #030712; border: 1px dashed #334155; padding: 12px; margin-bottom: 15px; border-radius: 4px; }
+        .item-row { display: flex; justify-content: space-between; align-items: center; background: #0f172a; padding: 12px; margin-bottom: 10px; border-radius: 4px; }
+        
+        .rarity-common { border-left: 5px solid #94a3b8; }
+        .rarity-epic { border-left: 5px solid #a855f7; color: #d8b4fe; }
+        .rarity-legendary { border-left: 5px solid #eab308; color: #fde047; font-weight: bold; }
+
+        button { background: #0ea5e9; color: white; border: none; padding: 6px 12px; cursor: pointer; font-weight: bold; font-family: inherit; border-radius: 3px; }
+        button:hover { background: #0284c7; }
+        
+        .btn-attack { background: #dc2626; font-size: 16px; padding: 10px 20px; text-shadow: 0 0 5px black; width: 100%; }
+        .btn-attack:hover { background: #b91c1c; }
+        .btn-reset { background: #4b5563; font-size: 11px; padding: 4px 8px; float: right; }
+
+        .log-display {
+            background: #030712;
+            border: 1px solid #1e293b;
+            padding: 12px;
+            color: #fca5a5;
+            font-size: 13px;
+            min-height: 55px;
+            margin-top: 15px;
+            border-radius: 4px;
+            white-space: pre-line;
+        }
+    </style>
+</head>
+<body>
+
+    <div style="text-align: center; margin-bottom: 15px;">
+        <h1>🌐 COMBAT OPERATIONAL HUD</h1>
+    </div>
+
+    <div class="grid">
+        <div class="box">
+            <h2>User Status Matrix</h2>
+            
+            <div class="combat-tracker" style="color: #a855f7; margin-bottom: 5px;">⭐ PLAYER LEVEL: <span id="levelText">1</span></div>
+            <div style="font-size: 11px; color:#94a3b8; margin-bottom: 4px;">XP PROGRESS: <span id="xpText">0</span> / 100</div>
+            <div style="background: #1e293b; width: 100%; height: 12px; border-radius: 6px; margin-bottom: 15px; overflow: hidden; border: 1px solid #334155;">
+                <div id="xpBarFill" style="background: #a855f7; width: 0%; height: 100%; transition: width 0.3s ease;"></div>
+            </div>
+
+            <div class="combat-tracker">❤️ PLAYER HEALTH: <span id="playerHpText">100</span> / 100</div>
+            <div class="combat-tracker" style="color: #38bdf8;">⚔️ TOTAL ATTACK: <span id="combatPowerText">0</span> ATK</div>
+            
+            <div class="slot">
+                <strong style="color: #64748b; font-size: 11px;">WEAPON MOUNT</strong>
+                <div id="weaponSlot" style="margin-top: 5px;">Empty</div>
+            </div>
+            <div class="slot">
+                <strong style="color: #64748b; font-size: 11px;">NEURAL MODULE</strong>
+                <div id="cyberwareSlot" style="margin-top: 5px;">Empty</div>
+            </div>
+        </div>
+
+        <div class="box">
+            <h2>Cargo Hold Stash</h2>
+            <div id="stashBox" style="max-height: 330px; overflow-y: auto;"></div>
+        </div>
+    </div>
+
+    <div class="full-width-box">
+        <button class="btn-reset" onclick="resetSystem()">SYSTEM REBOOT</button>
+        <h2 style="color: #ef4444; border-color: #991b1b;">⚠️ HOSTILE ENGAGEMENT ZONE ⚠️</h2>
+        <div style="font-size: 18px; font-weight: bold; margin-bottom: 10px;">
+            Target: <span id="bossNameText" style="color: #fca5a5;">Loading...</span>
+        </div>
+        <div style="font-size: 16px; font-weight: bold; color: #dc2626; margin-bottom: 15px;">
+            Boss Armor HP: <span id="bossHpText">0</span> / <span id="bossMaxHpText">0</span>
+        </div>
+        
+        <button class="btn-attack" id="attackBtn" onclick="engageCombat()">⚔️ EXECUTE ATTACK VECTOR</button>
+        <div class="log-display" id="logText">> Ready for encounter logs...</div>
+    </div>
+
+    <script>
+        function updateScreen() {
+            fetch('/api/state')
+                .then(res => res.json())
+                .then(state => renderUI(state));
+        }
+
+        function renderUI(state) {
+            document.getElementById('playerHpText').innerText = state.playerHp;
+            document.getElementById('levelText').innerText = state.playerLevel;
+            document.getElementById('xpText').innerText = state.playerXp;
+            document.getElementById('xpBarFill').style.width = state.playerXp + '%';
+
+            let totalAttack = 10; 
+            const wSlot = document.getElementById('weaponSlot');
+            if (state.equipped.weapon) {
+                wSlot.innerHTML = `<span class="rarity-${state.equipped.weapon.rarity}">🔥 ${state.equipped.weapon.name} [${state.equipped.weapon.stat}]</span>`;
+                totalAttack += state.equipped.weapon.points;
+            } else {
+                wSlot.innerHTML = "<span style='color:#475569'>Empty Weapon Mount</span>";
+            }
+
+            const cSlot = document.getElementById('cyberwareSlot');
+            if (state.equipped.cyberware) {
+                cSlot.innerHTML = `<span class="rarity-${state.equipped.cyberware.rarity}">🧠 ${state.equipped.cyberware.name} [${state.equipped.cyberware.stat}]</span>`;
+                totalAttack += state.equipped.cyberware.points;
+            } else {
+                cSlot.innerHTML = "<span style='color:#475569'>Empty Cyber Slot</span>";
+            }
+            document.getElementById('combatPowerText').innerText = totalAttack;
+
+            document.getElementById('bossNameText').innerText = state.boss.name;
+            document.getElementById('bossHpText').innerText = state.boss.hp;
+            document.getElementById('bossMaxHpText').innerText = state.boss.maxHp;
+
+            if (state.playerHp <= 0 || state.boss.hp <= 0) {
+                document.getElementById('attackBtn').disabled = true;
+                document.getElementById('attackBtn').style.opacity = 0.4;
+            } else {
+                document.getElementById('attackBtn').disabled = false;
+                document.getElementById('attackBtn').style.opacity = 1;
+            }
+
+            const stashBox = document.getElementById('stashBox');
+            stashBox.innerHTML = '';
+            state.stash.forEach(item => {
+                const row = document.createElement('div');
+                row.className = `item-row rarity-${item.rarity}`;
+                row.innerHTML = `
+                    <div><strong>${item.name}</strong> <span style="font-size: 11px; display:block; color:#64748b;">Mod: ${item.stat}</span></div>
+                    <button onclick="equipItem(${item.id})">EQUIP</button>
+                `;
+                stashBox.appendChild(row);
+            });
+        }
+
+        function equipItem(id) {
+            fetch('/api/equip', {
+                method: 'POST',
+                headers: { 'Content-Type': 'application/json' },
+                body: JSON.stringify({ itemId: id })
+            })
+            .then(res => res.json())
+            .then(data => { if (data.success) renderUI(data.state); });
+        }
+
+        function engageCombat() {
+            fetch('/api/attack', { method: 'POST' })
+                .then(res => res.json())
+                .then(data => {
+                    if (data.success) {
+                        renderUI(data.state);
+                        document.getElementById('logText').innerText = `> ${data.log}`;
+                    }
+                });
+        }
+
+        function resetSystem() {
+            fetch('/api/reset', { method: 'POST' })
+                .then(res => res.json())
+                .then(data => {
+                    if (data.success) {
+                        renderUI(data.state);
+                        document.getElementById('logText').innerText = `> ${data.log}`;
+                    }
+                });
+        }
+
+        updateScreen();
+    </script>
+</body>
+</html>
